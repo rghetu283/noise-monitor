@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0c0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NoiseMon">
+<link rel="manifest" href="manifest.json">
+<title>Noise Monitor</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@400;600;700&display=swap');
+  :root {
+    --bg:#0a0c0f; --panel:#111418; --border:#1e2530;
+    --accent:#00e5ff; --warn:#ff6b35; --danger:#ff2d55;
+    --safe:#00ff9d; --text:#c8d0dc; --muted:#4a5568;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:16px 16px 60px;-webkit-tap-highlight-color:transparent;}
+
+  #permScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;text-align:center;width:100%;max-width:480px;}
+  .mic-icon{font-size:5rem;margin-bottom:24px;}
+  #permScreen h2{font-family:'Share Tech Mono',monospace;font-size:1.1rem;color:var(--accent);letter-spacing:2px;margin-bottom:14px;}
+  #permScreen p{color:var(--muted);font-size:.88rem;line-height:1.75;margin-bottom:28px;max-width:300px;}
+  .btn-allow{background:var(--accent);color:#0a0c0f;border:none;padding:18px 40px;border-radius:10px;font-family:'Barlow',sans-serif;font-weight:700;font-size:1rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;width:100%;max-width:320px;}
+  .error-box{display:none;background:#1c0a0a;border:1px solid var(--danger);border-radius:10px;padding:18px 20px;margin-top:24px;text-align:left;width:100%;max-width:360px;}
+  .error-box h3{color:var(--danger);font-size:.8rem;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;}
+  .error-box ol{color:var(--text);font-size:.82rem;line-height:2;padding-left:18px;}
+
+  #monScreen{display:none;flex-direction:column;align-items:center;width:100%;max-width:480px;gap:14px;}
+
+  header{width:100%;display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);}
+  header h1{font-family:'Share Tech Mono',monospace;font-size:1rem;color:var(--accent);letter-spacing:2px;}
+  .hdr-right{display:flex;align-items:center;gap:8px;}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);transition:all .3s;}
+  .dot.on{background:var(--safe);box-shadow:0 0 8px var(--safe);animation:blink 1.5s infinite;}
+  .dot.loud{background:var(--danger);box-shadow:0 0 14px var(--danger);animation:blink .4s infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+  .badge{font-family:'Share Tech Mono',monospace;font-size:.55rem;padding:2px 6px;border-radius:4px;border:1px solid var(--border);color:var(--muted);letter-spacing:1px;}
+  .badge.active{border-color:var(--safe);color:var(--safe);background:rgba(0,255,157,.08);}
+
+  .card{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px 20px 18px;}
+  .db-num{font-family:'Share Tech Mono',monospace;font-size:5rem;text-align:center;line-height:1;color:var(--safe);transition:color .15s;letter-spacing:-3px;}
+  .db-num.warn{color:var(--warn);}
+  .db-num.danger{color:var(--danger);text-shadow:0 0 24px var(--danger);}
+  .db-unit{text-align:center;font-size:.7rem;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin:4px 0 20px;}
+  .bar-wrap{position:relative;margin-top:6px;}
+  .bar-track{width:100%;height:14px;background:var(--border);border-radius:7px;overflow:hidden;}
+  .bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--safe) 0%,var(--warn) 60%,var(--danger) 100%);border-radius:7px;transition:width .08s linear;}
+  .thr-line{position:absolute;top:-5px;width:3px;height:24px;background:var(--accent);border-radius:2px;}
+  .thr-tag{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--accent);white-space:nowrap;}
+  .bar-ends{display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:.65rem;color:var(--muted);margin-top:6px;}
+
+  .thr-card{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:14px;}
+  .thr-card label{font-size:.72rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);white-space:nowrap;}
+  .thr-card input{flex:1;accent-color:var(--accent);}
+  .thr-val{font-family:'Share Tech Mono',monospace;font-size:1rem;color:var(--accent);min-width:50px;text-align:right;}
+
+  .silence-card{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 20px;}
+  .silence-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .silence-label{font-size:.7rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+  .silence-countdown{font-family:'Share Tech Mono',monospace;font-size:.85rem;color:var(--accent);}
+  .silence-track{width:100%;height:8px;background:var(--border);border-radius:4px;overflow:hidden;}
+  .silence-fill{height:100%;width:0%;background:var(--accent);border-radius:4px;transition:width .5s linear;}
+
+  .keepalive-card{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;}
+  .ka-left{display:flex;align-items:center;gap:8px;font-size:.72rem;color:var(--muted);}
+  .ka-left.active{color:var(--safe);}
+  .ka-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+  .ka-left.active .ka-dot{background:var(--safe);animation:blink 1.5s infinite;}
+  .ka-right{font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--muted);}
+
+  .btns{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .btn{padding:14px;border:none;border-radius:8px;font-family:'Barlow',sans-serif;font-size:.88rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
+  .btn:active{transform:scale(.97);}
+  .btn-stop{background:var(--danger);color:#fff;grid-column:1/-1;}
+  .btn-resume{background:var(--safe);color:#0a0c0f;grid-column:1/-1;}
+  .btn-export{background:var(--border);color:var(--text);}
+  .btn-clear{background:var(--border);color:var(--muted);}
+
+  .log-hdr{width:100%;display:flex;justify-content:space-between;align-items:center;}
+  .log-title{font-size:.7rem;letter-spacing:3px;text-transform:uppercase;color:var(--muted);}
+  .log-count{font-family:'Share Tech Mono',monospace;font-size:.8rem;color:var(--accent);}
+  .log-list{width:100%;display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;}
+  .empty{text-align:center;color:var(--muted);font-size:.84rem;line-height:1.9;padding:30px 0;}
+  .entry{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--warn);border-radius:8px;padding:11px 14px;}
+  .entry.live{border-left-color:var(--danger);}
+  .entry-time{font-family:'Share Tech Mono',monospace;font-size:.78rem;color:var(--accent);margin-bottom:5px;}
+  .entry-meta{font-size:.78rem;color:var(--text);display:flex;gap:14px;flex-wrap:wrap;}
+  .lbl{color:var(--muted);}
+  .peak-val{color:var(--warn);font-weight:700;}
+  .note{font-size:.7rem;color:var(--muted);text-align:center;line-height:1.8;padding:0 8px;}
+
+  .install-banner{display:none;width:100%;max-width:480px;background:var(--panel);border:1px solid var(--accent);border-radius:12px;padding:16px 20px;margin-bottom:14px;text-align:center;}
+  .install-banner.show{display:block;}
+  .install-banner p{font-size:.82rem;color:var(--text);margin-bottom:4px;}
+  .install-banner .hint{font-size:.7rem;color:var(--muted);}
+  .install-banner .dismiss{background:none;border:none;color:var(--muted);font-size:.7rem;cursor:pointer;margin-top:8px;text-decoration:underline;}
+</style>
+</head>
+<body>
+
+<!-- INSTALL BANNER -->
+<div class="install-banner" id="installBanner">
+  <p>📲 <strong>Install as app</strong> for best background monitoring</p>
+  <div class="hint">Tap <strong>Share → Add to Home Screen</strong> for PWA mode (keeps mic alive with screen off)</div>
+  <button class="dismiss" onclick="this.parentElement.classList.remove('show')">dismiss</button>
+</div>
+
+<!-- PERMISSION -->
+<div id="permScreen">
+  <div class="mic-icon">🎙️</div>
+  <h2>Microphone Access Needed</h2>
+  <p>Measures sound levels locally. <strong style="color:#c8d0dc">Audio is never recorded or sent anywhere.</strong></p>
+  <button class="btn-allow" id="allowBtn" onclick="requestMic()">🎤 Allow Microphone</button>
+  <div class="error-box" id="errBox">
+    <h3>⚠ Blocked — How to fix in Chrome:</h3>
+    <ol>
+      <li>Tap the <strong>lock 🔒</strong> in Chrome's address bar</li>
+      <li>Tap <strong>Permissions → Microphone → Allow</strong></li>
+      <li>Or: Android <strong>Settings → Apps → Chrome → Permissions → Microphone → Allow</strong></li>
+      <li>Return here and tap the button again</li>
+    </ol>
+  </div>
+</div>
+
+<!-- MONITOR -->
+<div id="monScreen">
+  <header>
+    <h1>🔊 NOISE MONITOR</h1>
+    <div class="hdr-right">
+      <span class="badge" id="badgePWA">PWA</span>
+      <span class="badge" id="badgeKeep">KEEP</span>
+      <span id="recTag" style="font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--danger);letter-spacing:2px;display:none;">● REC</span>
+      <div class="dot" id="dot"></div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="db-num" id="dbNum">0</div>
+    <div class="db-unit">dB (relative SPL)</div>
+    <div class="bar-wrap">
+      <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+      <div class="thr-line" id="thrLine" style="left:35%">
+        <span class="thr-tag" id="thrTag">35 dB</span>
+      </div>
+    </div>
+    <div class="bar-ends"><span>0</span><span>100 dB</span></div>
+  </div>
+
+  <div class="thr-card">
+    <label>Threshold</label>
+    <input type="range" id="thrSlider" min="20" max="80" value="35" oninput="updateThr(this.value)">
+    <div class="thr-val" id="thrVal">35 dB</div>
+  </div>
+
+  <!-- Silence countdown -->
+  <div class="silence-card">
+    <div class="silence-top">
+      <span class="silence-label">⏳ Silence until event closes</span>
+      <span class="silence-countdown" id="silCountdown">— s</span>
+    </div>
+    <div class="silence-track"><div class="silence-fill" id="silFill"></div></div>
+  </div>
+
+  <!-- Keepalive status -->
+  <div class="keepalive-card">
+    <div class="ka-left" id="kaStatus">
+      <div class="ka-dot"></div>
+      <span>Background keepalive: inactive</span>
+    </div>
+    <div class="ka-right" id="kaTime"></div>
+  </div>
+
+  <div class="btns" id="btnArea">
+    <button class="btn btn-stop" id="mainBtn" onclick="stopMonitor()">■ Stop Monitoring</button>
+    <button class="btn btn-export" onclick="exportCSV()">↓ Export CSV</button>
+    <button class="btn btn-clear" onclick="clearLog()">✕ Clear Log</button>
+  </div>
+
+  <div class="log-hdr">
+    <span class="log-title">Event Log</span>
+    <span class="log-count" id="logCount">0 events</span>
+  </div>
+  <div class="log-list" id="logList">
+    <div class="empty">Monitoring active. Events above threshold will appear here.</div>
+  </div>
+
+  <div class="note">⚠ Values are relative to microphone sensitivity.<br>For legal evidence, supplement with a certified SPL meter.</div>
+</div>
+
+<script>
+var threshold = 35;
+var audioCtx, analyser, micStream, rafId;
+var events = [];
+var activeEvent = null;
+var silenceTimer = null;
+var silenceStart = null;
+var silTickId = null;
+var liveEl = null;
+var monitoring = false;
+var SILENCE_MS = 60000;
+
+var wakeLock = null;
+var silentAudio = null;
+var keepaliveInterval = null;
+var keepaliveStartTime = null;
+
+window.addEventListener('DOMContentLoaded', function() {
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+    document.getElementById('badgePWA').classList.add('active');
+  } else {
+    document.getElementById('installBanner').classList.add('show');
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').then(function() {
+      console.log('SW registered');
+    }).catch(function(e) { console.warn('SW failed:', e); });
+  }
+});
+
+function requestMic() {
+  var btn = document.getElementById('allowBtn');
+  var err = document.getElementById('errBox');
+  btn.textContent = '⏳ Requesting…';
+  btn.disabled = true;
+  err.style.display = 'none';
+  navigator.mediaDevices.getUserMedia({
+    audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false }, video:false
+  }).then(function(stream){
+    micStream = stream;
+    startMonitor();
+  }).catch(function(){
+    btn.textContent = '🎤 Try Again';
+    btn.disabled = false;
+    err.style.display = 'block';
+  });
+}
+
+function startMonitor() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  audioCtx.createMediaStreamSource(micStream).connect(analyser);
+  monitoring = true;
+  document.getElementById('permScreen').style.display = 'none';
+  document.getElementById('monScreen').style.display = 'flex';
+  setMainBtn('stop');
+  document.getElementById('dot').className = 'dot on';
+  setSilenceBar(0, '— s');
+  startKeepalive();
+  loop();
+}
+
+function loop() {
+  if (!monitoring) return;
+  var buf = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf);
+  var rms = 0;
+  for (var i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  var db = rms > 0.00001 ? Math.round(20 * Math.log10(rms) + 90) : 0;
+  db = Math.max(0, Math.min(100, db));
+
+  var el = document.getElementById('dbNum');
+  el.textContent = db;
+  el.className = 'db-num' + (db >= threshold + 10 ? ' danger' : db >= threshold ? ' warn' : '');
+  document.getElementById('barFill').style.width = db + '%';
+
+  var now = Date.now();
+
+  if (db >= threshold) {
+    if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+    if (silTickId)    { clearInterval(silTickId); silTickId = null; }
+    silenceStart = null;
+    setSilenceBar(0, '— s');
+
+    document.getElementById('dot').className = 'dot loud';
+    document.getElementById('recTag').style.display = 'inline';
+
+    if (!activeEvent) {
+      activeEvent = { start: new Date(), peak: db, activeDurMs: 0, lastAboveTime: now };
+      createLiveEntry();
+    } else {
+      if (activeEvent.lastAboveTime) {
+        var delta = Math.min(now - activeEvent.lastAboveTime, 200);
+        activeEvent.activeDurMs += delta;
+      }
+      activeEvent.lastAboveTime = now;
+      if (db > activeEvent.peak) activeEvent.peak = db;
+      updateLiveEntry();
+    }
+
+  } else {
+    document.getElementById('dot').className = 'dot on';
+
+    if (activeEvent) {
+      activeEvent.lastAboveTime = null;
+
+      if (!silenceTimer) {
+        silenceStart = now;
+        silTickId = setInterval(function() {
+          var elapsed = Date.now() - silenceStart;
+          var remaining = Math.max(0, Math.ceil((SILENCE_MS - elapsed) / 1000));
+          var pct = ((SILENCE_MS - elapsed) / SILENCE_MS) * 100;
+          setSilenceBar(Math.max(0, pct), remaining + 's');
+        }, 500);
+
+        setSilenceBar(100, '60s');
+
+        silenceTimer = setTimeout(function() {
+          clearInterval(silTickId); silTickId = null;
+          setSilenceBar(0, '— s');
+          finalizeEvent();
+          document.getElementById('dot').className = 'dot on';
+          document.getElementById('recTag').style.display = 'none';
+          silenceTimer = null; silenceStart = null;
+        }, SILENCE_MS);
+      }
+      updateLiveEntry();
+    }
+  }
+
+  rafId = requestAnimationFrame(loop);
+}
+
+function createLiveEntry() {
+  var list = document.getElementById('logList');
+  if (list.querySelector('.empty')) list.innerHTML = '';
+  liveEl = document.createElement('div');
+  liveEl.className = 'entry live';
+  liveEl.innerHTML = entryHTML(activeEvent, true);
+  list.prepend(liveEl);
+}
+
+function updateLiveEntry() {
+  if (liveEl) liveEl.innerHTML = entryHTML(activeEvent, true);
+}
+
+function finalizeEvent() {
+  if (!activeEvent) return;
+  var end = new Date();
+  var durSec = Math.round(activeEvent.activeDurMs / 1000);
+  var ev = { start: activeEvent.start, end: end, dur: durSec, peak: activeEvent.peak };
+  events.unshift(ev);
+  if (liveEl) {
+    liveEl.className = 'entry';
+    liveEl.innerHTML = '<div class="entry-time">' + fmt(ev.start) + ' \u2192 ' + fmt(ev.end) + '</div>' +
+      '<div class="entry-meta"><span><span class="lbl">Active noise: </span><strong>' + ev.dur + 's</strong></span>' +
+      '<span><span class="lbl">Peak: </span><span class="peak-val">' + ev.peak + ' dB</span></span></div>';
+    liveEl = null;
+  }
+  document.getElementById('logCount').textContent = events.length + ' event' + (events.length !== 1 ? 's' : '');
+  activeEvent = null;
+}
+
+function entryHTML(ev, live) {
+  var durSec = Math.round(ev.activeDurMs / 1000);
+  var t2 = live ? '<span style="color:var(--danger)">ONGOING\u2026</span>' : fmt(ev.end);
+  return '<div class="entry-time">' + fmt(ev.start) + ' \u2192 ' + t2 + '</div>' +
+    '<div class="entry-meta">' +
+    '<span><span class="lbl">Active noise: </span><strong>' + durSec + 's</strong></span>' +
+    '<span><span class="lbl">Peak: </span><span class="peak-val">' + ev.peak + ' dB</span></span>' +
+    '</div>';
+}
+
+function setSilenceBar(pct, label) {
+  document.getElementById('silFill').style.width = pct + '%';
+  document.getElementById('silCountdown').textContent = label;
+}
+
+function stopMonitor() {
+  monitoring = false;
+  cancelAnimationFrame(rafId);
+  if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+  if (silTickId)    { clearInterval(silTickId); silTickId = null; }
+  if (activeEvent) finalizeEvent();
+  if (micStream) micStream.getTracks().forEach(function(t){ t.stop(); });
+  if (audioCtx) audioCtx.close();
+  document.getElementById('dot').className = 'dot';
+  document.getElementById('recTag').style.display = 'none';
+  document.getElementById('dbNum').textContent = '0';
+  document.getElementById('dbNum').className = 'db-num';
+  document.getElementById('barFill').style.width = '0%';
+  setSilenceBar(0, '\u2014 s');
+  stopKeepalive();
+  setMainBtn('resume');
+}
+
+function resumeMonitor() {
+  navigator.mediaDevices.getUserMedia({
+    audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false }, video:false
+  }).then(function(stream){
+    micStream = stream;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    audioCtx.createMediaStreamSource(micStream).connect(analyser);
+    monitoring = true;
+    document.getElementById('dot').className = 'dot on';
+    setMainBtn('stop');
+    startKeepalive();
+    loop();
+  });
+}
+
+function setMainBtn(mode) {
+  var btn = document.getElementById('mainBtn');
+  if (mode === 'stop') {
+    btn.textContent = '\u25A0 Stop Monitoring';
+    btn.className = 'btn btn-stop';
+    btn.onclick = stopMonitor;
+  } else {
+    btn.textContent = '\u25B6 Resume Monitoring';
+    btn.className = 'btn btn-resume';
+    btn.onclick = resumeMonitor;
+  }
+}
+
+function updateThr(val) {
+  threshold = parseInt(val);
+  document.getElementById('thrVal').textContent = threshold + ' dB';
+  document.getElementById('thrTag').textContent = threshold + ' dB';
+  document.getElementById('thrLine').style.left = threshold + '%';
+}
+
+function exportCSV() {
+  if (!events.length) { alert('No events to export yet.'); return; }
+  var csv = 'Start,End,Active Noise Duration (s),Peak (dB)\n';
+  events.forEach(function(e) {
+    csv += '"' + fmt(e.start) + '","' + fmt(e.end) + '",' + e.dur + ',' + e.peak + '\n';
+  });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  a.download = 'noise-log-' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function clearLog() {
+  if (!confirm('Delete all logged events?')) return;
+  events = [];
+  document.getElementById('logList').innerHTML = '<div class="empty">Log cleared. New events will appear here.</div>';
+  document.getElementById('logCount').textContent = '0 events';
+}
+
+function fmt(d) {
+  return d.toLocaleDateString('ro-RO') + ' ' + d.toLocaleTimeString('ro-RO', { hour12:false });
+}
+
+// =============================================
+// KEEPALIVE SYSTEM
+// =============================================
+function startKeepalive() {
+  keepaliveStartTime = Date.now();
+
+  try {
+    silentAudio = new Audio();
+    silentAudio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+    silentAudio.loop = true;
+    silentAudio.volume = 0.01;
+    silentAudio.play().then(function() {
+      console.log('Silent audio keepalive started');
+    }).catch(function(e) {
+      console.warn('Silent audio play failed:', e);
+    });
+  } catch(e) {
+    console.warn('Silent audio init failed:', e);
+  }
+
+  acquireWakeLock();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  keepaliveInterval = setInterval(function() {
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().then(function() { console.log('AudioContext resumed'); });
+    }
+    if (silentAudio && silentAudio.paused && monitoring) {
+      silentAudio.play().catch(function(){});
+    }
+    updateKeepaliveUI();
+  }, 5000);
+
+  updateKeepaliveUI();
+}
+
+function stopKeepalive() {
+  keepaliveStartTime = null;
+  if (silentAudio) { silentAudio.pause(); silentAudio.src = ''; silentAudio = null; }
+  if (wakeLock && !wakeLock.released) { wakeLock.release(); wakeLock = null; }
+  if (keepaliveInterval) { clearInterval(keepaliveInterval); keepaliveInterval = null; }
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  updateKeepaliveUI();
+}
+
+function acquireWakeLock() {
+  if ('wakeLock' in navigator) {
+    navigator.wakeLock.request('screen').then(function(wl) {
+      wakeLock = wl;
+      wakeLock.addEventListener('release', function() {
+        console.log('Wake lock released');
+        updateKeepaliveUI();
+      });
+      console.log('Wake lock acquired');
+      updateKeepaliveUI();
+    }).catch(function(e) { console.warn('Wake lock failed:', e); });
+  }
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible' && monitoring) {
+    if ('wakeLock' in navigator && (!wakeLock || wakeLock.released)) { acquireWakeLock(); }
+    if (audioCtx && audioCtx.state === 'suspended') { audioCtx.resume(); }
+    if (silentAudio && silentAudio.paused) { silentAudio.play().catch(function(){}); }
+    updateKeepaliveUI();
+  }
+}
+
+function updateKeepaliveUI() {
+  var statusEl = document.getElementById('kaStatus');
+  var timeEl = document.getElementById('kaTime');
+  var badgeKeep = document.getElementById('badgeKeep');
+
+  var audioAlive = silentAudio && !silentAudio.paused;
+  var wlActive = wakeLock && !wakeLock.released;
+  var anyActive = audioAlive || wlActive;
+
+  var parts = [];
+  if (audioAlive) parts.push('Audio');
+  if (wlActive) parts.push('WakeLock');
+
+  if (anyActive) {
+    statusEl.className = 'ka-left active';
+    statusEl.innerHTML = '<div class="ka-dot"></div><span>Keepalive: ' + parts.join(' + ') + '</span>';
+    badgeKeep.classList.add('active');
+  } else {
+    statusEl.className = 'ka-left';
+    statusEl.innerHTML = '<div class="ka-dot"></div><span>Background keepalive: inactive</span>';
+    badgeKeep.classList.remove('active');
+  }
+
+  if (keepaliveStartTime) {
+    var elapsed = Math.floor((Date.now() - keepaliveStartTime) / 1000);
+    var h = Math.floor(elapsed / 3600);
+    var m = Math.floor((elapsed % 3600) / 60);
+    var s = elapsed % 60;
+    timeEl.textContent = h + 'h ' + m + 'm ' + s + 's';
+  } else {
+    timeEl.textContent = '';
+  }
+}
+</script>
+</body>
+</html>
